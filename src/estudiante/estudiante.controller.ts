@@ -3,7 +3,7 @@ import { CreateEstudianteDto } from './dto/create-estudiante.dto.js';
 import { UpdateEstudianteDto } from './dto/update-estudiante.dto.js';
 import {Body,Controller,Delete,Get,NotFoundException,Param,ParseIntPipe,Patch,Post,Query,} from '@nestjs/common';
 
-@Controller('estudiantes')
+@Controller({ path: 'estudiantes', version: '1' })
 export class EstudianteController {
   constructor(private readonly estudianteService: EstudianteService) {}
 

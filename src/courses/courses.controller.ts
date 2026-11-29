@@ -10,7 +10,15 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type.js';
 import { UserRole } from '../users/user-role.enum.js';
 import { UpdateCourseUseCase } from './use-cases/update-course.use-case.js';
-@Controller('courses')
+import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiOkResponse,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
+
+@Controller({ path: 'courses', version: '1' })
 export class CoursesController {
     constructor(
     private readonly coursesService: CoursesService,
@@ -27,6 +35,10 @@ export class CoursesController {
     return this.coursesService.findOne(id);
   }
 
+  @ApiBearerAuth()
+  @ApiCreatedResponse({ description: 'Curso creado correctamente' })
+  @ApiUnauthorizedResponse({ description: 'Token Bearer ausente o inválido' })
+  @ApiForbiddenResponse({ description: 'El usuario no tiene permiso para crear cursos' })
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.TEACHER, UserRole.ADMIN)
@@ -37,7 +49,11 @@ export class CoursesController {
     return this.coursesService.create(createCourseDto, actor);
   }
 
-    @Patch(':id')
+  @ApiBearerAuth()
+  @ApiOkResponse({ description: 'Curso actualizado correctamente' })
+  @ApiUnauthorizedResponse({ description: 'Token Bearer ausente o inválido' })
+  @ApiForbiddenResponse({ description: 'El usuario no tiene permiso para actualizar cursos' })
+  @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.TEACHER, UserRole.ADMIN)
   update(
@@ -48,6 +64,10 @@ export class CoursesController {
     return this.updateCourse.execute(id, dto, actor);
   }
 
+  @ApiBearerAuth()
+  @ApiOkResponse({ description: 'Curso eliminado correctamente' })
+  @ApiUnauthorizedResponse({ description: 'Token Bearer ausente o inválido' })
+  @ApiForbiddenResponse({ description: 'El usuario no tiene permiso para eliminar cursos' })
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)

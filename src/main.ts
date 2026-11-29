@@ -1,13 +1,16 @@
 import { NestFactory } from '@nestjs/core';
-import { Logger, ValidationPipe } from '@nestjs/common';
+import { Logger, ValidationPipe, VersioningType  } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
+
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  // 1. Habilitar CORS para restringir orígenes web (Sesión 20)
+  app.enableVersioning({ type: VersioningType.URI });
+  // Habilitar CORS para restringir orígenes web
   app.enableCors({
     origin: ['http://localhost:3000'],
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'PUT'],
@@ -19,9 +22,19 @@ async function bootstrap() {
     new ValidationPipe({
       whitelist: true,
       forbidNonWhitelisted: true,
-      transform: true,
+      transform: true,  
     }),
   );
+
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle('CourseHub API')
+    .setDescription('API de cursos')
+    .setVersion('1.0')
+    .addBearerAuth()
+    .build();
+
+  const document = SwaggerModule.createDocument(app, swaggerConfig);
+  SwaggerModule.setup('docs', app, document);
 
   const config = app.get(ConfigService);
   const port = config.getOrThrow<number>('PORT');

@@ -13,7 +13,7 @@ import { EnrollmentsService } from './enrollments.service.js';
 import { CreateEnrollmentDto } from './dto/create-enrollment.dto.js'; //dto
 import { EnrollmentsQueryDto } from './dto/query-enrollments.dto.js';
 
-@Controller() 
+@Controller({ version: '1' })
 export class EnrollmentsController {
   constructor(private readonly enrollmentsService: EnrollmentsService) {}
 

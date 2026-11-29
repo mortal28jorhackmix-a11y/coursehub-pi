@@ -56,6 +56,41 @@ npm run start:dev
 
 La API escucha en `http://localhost:3000` por defecto. El puerto se puede cambiar mediante `PORT`.
 
+## OpenAPI, versionado y autenticación
+
+La API publica su contrato OpenAPI mediante Swagger UI en:
+
+```text
+http://localhost:3000/docs
+```
+
+La documentación se genera con `@nestjs/swagger`.
+
+El versionado URI está habilitado en `src/main.ts` con `VersioningType.URI`. Los controladores de la API declaran la versión `1`, por lo que las rutas se exponen bajo el prefijo `/v1`. Por ejemplo, `GET /v1/courses` y `POST /v1/auth/login`. Swagger muestra ese mismo prefijo.
+
+La configuración OpenAPI de `src/main.ts` define el título, la descripción, la versión del contrato y el esquema Bearer JWT. En los endpoints protegidos de cursos, `src/courses/courses.controller.ts` documenta Bearer y las respuestas de autorización `401` y `403`. El DTO `CreateCourseDto`, en `src/courses/dto/create-course.dto.ts`, documenta los campos `title` y `level` con ejemplos y restricciones.
+
+### Flujo principal de demostración
+
+Con la aplicación y PostgreSQL en ejecución, se puede demostrar el contrato desde Thunder Client:
+
+1. Iniciar sesión con `POST /v1/auth/login` y obtener un token JWT.
+2. Leer cursos con `GET /v1/courses`.
+3. Crear un curso con `POST /v1/courses`, enviando un token Bearer de un usuario `teacher` o `admin` y un cuerpo como:
+
+   ```json
+   {
+     "title": "Curso de prueba",
+     "level": "beginner"
+   }
+   ```
+
+La creación responde `201` cuando se acepta. Un token ausente o inválido produce `401`; un usuario sin el rol requerido produce `403`. La operación de creación está protegida con JWT y roles.
+
+En Thunder Client, organiza estas solicitudes en una colección llamada `CourseHub API`. Para compartir la colección desde el repositorio, activa **Save to Workspace**; Thunder Client la guarda en `thunder-tests/`. Usa variables como `baseUrl` y `token` y mantén las contraseñas y los tokens reales en un entorno local, nunca en archivos versionados. El flujo no necesita la solicitud de registro si ya existe una cuenta de prueba.
+
+Para la evidencia, captura Swagger mostrando las rutas `/v1`, el detalle del `POST /v1/courses` (Bearer, DTO y respuestas), y Thunder Client mostrando las respuestas `200` de lectura y `201` de creación. Oculta credenciales y tokens.
+
 ## Endpoints y consultas de la Semana 6
 
 Los ejemplos usan `curl` y presuponen que la API está ejecutándose localmente en el puerto `3000`.
@@ -64,13 +99,13 @@ Los ejemplos usan `curl` y presuponen que la API está ejecutándose localmente 
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| `GET` | `/courses` | Lista cursos con filtros, paginación y ordenamiento. |
-| `GET` | `/courses/:id` | Obtiene un curso por ID. |
-| `POST` | `/courses` | Crea un curso. |
-| `PATCH` | `/courses/:id` | Actualiza el título o nivel de un curso. |
-| `DELETE` | `/courses/:id` | Elimina un curso. |
+| `GET` | `/v1/courses` | Lista cursos con filtros, paginación y ordenamiento. |
+| `GET` | `/v1/courses/:id` | Obtiene un curso por ID. |
+| `POST` | `/v1/courses` | Crea un curso. |
+| `PATCH` | `/v1/courses/:id` | Actualiza el título o nivel de un curso. |
+| `DELETE` | `/v1/courses/:id` | Elimina un curso. |
 
-Parámetros opcionales de `GET /courses`:
+Parámetros opcionales de `GET /v1/courses`:
 
 | Parámetro | Descripción |
 | --- | --- |
@@ -83,7 +118,7 @@ Parámetros opcionales de `GET /courses`:
 La respuesta de listado contiene `items` y `meta`, con `total`, `page`, `limit` y `totalPages`. Consulta de ejemplo con filtro, paginación y ordenamiento:
 
 ```bash
-curl "http://localhost:3000/courses?level=beginner&page=1&limit=10&sortBy=title&order=ASC"
+curl "http://localhost:3000/v1/courses?level=beginner&page=1&limit=10&sortBy=title&order=ASC"
 ```
 
 Ejemplo de cuerpo para crear un curso:
@@ -101,17 +136,17 @@ La creación y actualización de cursos requieren un token Bearer de un usuario 
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| `GET` | `/estudiantes` | Lista estudiantes; admite filtros por carrera, semestre y estado activo. |
-| `GET` | `/estudiantes/:id` | Obtiene un estudiante por ID. |
-| `POST` | `/estudiantes` | Crea un estudiante. |
-| `PATCH` | `/estudiantes/:id` | Actualiza los datos de un estudiante. |
-| `PATCH` | `/estudiantes/:id/estado` | Alterna el estado activo/inactivo. |
-| `DELETE` | `/estudiantes/:id` | Elimina un estudiante activo. |
+| `GET` | `/v1/estudiantes` | Lista estudiantes; admite filtros por carrera, semestre y estado activo. |
+| `GET` | `/v1/estudiantes/:id` | Obtiene un estudiante por ID. |
+| `POST` | `/v1/estudiantes` | Crea un estudiante. |
+| `PATCH` | `/v1/estudiantes/:id` | Actualiza los datos de un estudiante. |
+| `PATCH` | `/v1/estudiantes/:id/estado` | Alterna el estado activo/inactivo. |
+| `DELETE` | `/v1/estudiantes/:id` | Elimina un estudiante activo. |
 
-Parámetros opcionales de `GET /estudiantes`: `career`, `semester` e `isActive` (`true` o `false`). Ejemplo de consulta combinando filtros:
+Parámetros opcionales de `GET /v1/estudiantes`: `career`, `semester` e `isActive` (`true` o `false`). Ejemplo de consulta combinando filtros:
 
 ```bash
-curl "http://localhost:3000/estudiantes?career=Ingenieria&semester=3&isActive=true"
+curl "http://localhost:3000/v1/estudiantes?career=Ingenieria&semester=3&isActive=true"
 ```
 
 No se permite eliminar estudiantes inactivos y el correo electrónico debe ser único.
@@ -120,13 +155,13 @@ No se permite eliminar estudiantes inactivos y el correo electrónico debe ser �
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| `POST` | `/enrollments` | Inscribe a un estudiante en un curso. |
-| `GET` | `/enrollments` | Busca y lista inscripciones con filtros y paginación. |
-| `GET` | `/students/:studentId/enrollments` | Lista las inscripciones de un estudiante. |
-| `GET` | `/courses/:courseId/enrollments` | Lista las inscripciones de un curso. |
-| `DELETE` | `/enrollments/:id` | Elimina una inscripción. |
+| `POST` | `/v1/enrollments` | Inscribe a un estudiante en un curso. |
+| `GET` | `/v1/enrollments` | Busca y lista inscripciones con filtros y paginación. |
+| `GET` | `/v1/students/:studentId/enrollments` | Lista las inscripciones de un estudiante. |
+| `GET` | `/v1/courses/:courseId/enrollments` | Lista las inscripciones de un curso. |
+| `DELETE` | `/v1/enrollments/:id` | Elimina una inscripción. |
 
-Parámetros opcionales de `GET /enrollments`:
+Parámetros opcionales de `GET /v1/enrollments`:
 
 | Parámetro | Descripción |
 | --- | --- |
@@ -140,7 +175,7 @@ Parámetros opcionales de `GET /enrollments`:
 La búsqueda textual utiliza `ILIKE` de PostgreSQL. La respuesta de listado contiene `items` y `meta`, con `total`, `page` y `limit`. Ejemplo de consulta por nombre o título, limitada a estudiantes activos y paginada:
 
 ```bash
-curl "http://localhost:3000/enrollments?search=ana&activeOnly=true&page=1&limit=10"
+curl "http://localhost:3000/v1/enrollments?search=ana&activeOnly=true&page=1&limit=10"
 ```
 
 Ejemplo de cuerpo para crear una inscripción:
@@ -237,7 +272,7 @@ sesion 20
 
 Esta API implementa una estrategia de **defensa en profundidad** que incluye:
 - **CORS:** Restringido a los orígenes autorizados del cliente web en `src/main.ts`.
-- **Rate Limiting:** Protección global mediante `@nestjs/throttler` (20 peticiones por minuto por defecto) y un límite estricto de **5 intentos por minuto** en el endpoint de autenticación (`POST /auth/login`) para prevenir ataques de fuerza bruta[cite: 1, 4].
+- **Rate Limiting:** Protección global mediante `@nestjs/throttler` (20 peticiones por minuto por defecto) y un límite estricto de **5 intentos por minuto** en el endpoint de autenticación (`POST /v1/auth/login`) para prevenir ataques de fuerza bruta[cite: 1, 4].
 - **Validación y Tipos:** Uso estricto de DTOs con `ValidationPipe` para rechazar cuerpos malformados o datos no permitidos.
 - **HTTPS y Producción:** En entornos de producción, la terminación TLS (HTTPS) debe configurarse en el balanceador de carga o proxy inverso para proteger los tokens Bearer y credenciales en tránsito[cite: 1]. Las credenciales y secretos (`JWT_SECRET`, credenciales de base de datos) se gestionan exclusivamente mediante variables de entorno validadas con Joi.
 
@@ -319,3 +354,13 @@ npm run lint
 npm test
 npm run test:e2e
 npm run build
+```
+
+SESION 27-28 SEMANA 14
+## Swagger, versionado y pruebas
+
+La API genera su documentación OpenAPI con `@nestjs/swagger`, disponible en `http://localhost:3000/docs`. Las rutas usan versionado URI y están bajo `/v1`.
+
+Los endpoints protegidos de cursos requieren Bearer JWT. Swagger documenta las respuestas `401` y `403`, y el DTO para crear cursos incluye `title` y `level`.
+
+En Thunder Client, la colección `CourseHub API` demuestra el flujo: iniciar sesión (`POST /v1/auth/login`), listar cursos (`GET /v1/courses`) y crear un curso (`POST /v1/courses`). Las contraseñas y los tokens se mantienen fuera del repositorio.
