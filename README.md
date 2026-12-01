@@ -56,6 +56,43 @@ npm run start:dev
 
 La API escucha en `http://localhost:3000` por defecto. El puerto se puede cambiar mediante `PORT`.
 
+## Ejecutar con Docker
+
+La imagen usa dos etapas: compila la API y luego copia al contenedor final solo `dist`, el manifiesto de la aplicación y las dependencias de producción. El archivo `.dockerignore` evita enviar dependencias locales, archivos de entorno y otros archivos que no necesita la imagen.
+
+Necesitas Docker Desktop y PostgreSQL en ejecución. Crea el archivo `.env` siguiendo la sección anterior y usa credenciales locales de práctica. Construye la imagen desde la raíz del proyecto:
+
+```bash
+docker build -t coursehub-api:local .
+```
+
+Inicia el contenedor en Windows con Docker Desktop. `host.docker.internal` permite que el contenedor alcance PostgreSQL que corre en tu computadora:
+
+```powershell
+docker run --rm --name coursehub-api -p 3000:3000 --env-file .env -e NODE_ENV=production -e DB_HOST=host.docker.internal coursehub-api:local
+```
+
+La API toma las credenciales y secretos desde las variables de entorno; `.env` no se copia dentro de la imagen. Comprueba `http://localhost:3000/v1/welcome` o abre Swagger en `http://localhost:3000/docs`. Detén el contenedor con `Ctrl+C`. Si modificas el código, vuelve a construir la imagen y recrea el contenedor para cargar los cambios.
+
+## Prueba de carga local y extensión GraphQL
+
+La extensión GraphQL añade una consulta pública de solo lectura en `POST /graphql`. Para mantener su alcance acotado, `courses` devuelve como máximo 10 cursos y solo expone `id`, `title` y `level`. GraphiQL está disponible fuera de producción; en el contenedor de producción se puede consultar la API con:
+
+```powershell
+$body = '{"query":"{ courses { id title level } }"}'
+Invoke-RestMethod -Method Post -Uri http://localhost:3000/graphql -ContentType 'application/json' -Body $body
+```
+
+La prueba de carga usa únicamente `http://127.0.0.1`, una ruta pública local que no consulta ni modifica datos. Ejecuta 10 solicitudes como máximo, con concurrencia 2 y tiempo límite de 3 segundos por solicitud. Para probar el puerto habitual `3000`:
+
+```powershell
+npm run load:local
+```
+
+Si el contenedor publica otro puerto, puedes indicar ese puerto local, por ejemplo `$env:LOAD_TEST_PORT=3001; npm run load:local` en PowerShell.
+
+El script imprime duración, códigos HTTP, latencias p50/p95/máxima y solicitudes por segundo. El límite global actual de la API es 20 solicitudes por minuto; por eso la práctica se limita a 10 solicitudes y no pretende certificar capacidad ni escalabilidad. Registra la salida real y tus observaciones en `docs/etapa4-semana15-evidencia.md`.
+
 ## OpenAPI, versionado y autenticación
 
 La API publica su contrato OpenAPI mediante Swagger UI en:

@@ -1,7 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import Joi from 'joi';
 import { CoursesModule } from './courses/courses.module.js';
@@ -12,9 +12,22 @@ import { AuthModule } from './auth/auth.module.js';
 import { RequestLoggerMiddleware } from './common/middleware/request-logger.middleware.js';
 import { HttpErrorFilter } from './common/filters/http-error.filter.js';
 import { TimingInterceptor } from './common/interceptors/timing.interceptor.js';
+import { WelcomeController } from './welcome.controller.js';
+import { WelcomeService } from './welcome.service.js';
+import { GraphQLModule } from '@nestjs/graphql';
+import { ApolloDriver, type ApolloDriverConfig } from '@nestjs/apollo';
+import { GraphqlThrottlerGuard } from './common/guards/graphql-throttler.guard.js';
+import type { Request, Response } from 'express';
 
 @Module({
   imports: [
+    GraphQLModule.forRoot<ApolloDriverConfig>({
+      driver: ApolloDriver,
+      autoSchemaFile: true,
+      graphiql: process.env.NODE_ENV !== 'production',
+      context: ({ req, res }: { req: Request; res: Response }) => ({ req, res }),
+      path: '/graphql',
+    }),
     ConfigModule.forRoot({
       isGlobal: true,
       validationSchema: Joi.object({
@@ -53,9 +66,11 @@ import { TimingInterceptor } from './common/interceptors/timing.interceptor.js';
     UsersModule,
     AuthModule,
   ],
+  controllers: [WelcomeController],
   providers: [
+    WelcomeService,
     // Guard global de Throttler (Sesión 20)
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: GraphqlThrottlerGuard },
     // Filter global de errores (Sesión 21)
     { provide: APP_FILTER, useClass: HttpErrorFilter },
     // Interceptor global de tiempo de respuesta (Sesión 21)
